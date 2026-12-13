@@ -2147,7 +2147,10 @@ var CloudAttachView = class extends ItemView {
     selectAllBtn.className = "cloud-attach-batch-btn mod-secondary";
     selectAllBtn.textContent = t("view.select_all");
     selectAllBtn.onclick = () => {
-      this.files.forEach((f) => this.selectedFiles.add(f.path));
+      this.files.forEach((f) => {
+        if (!f.name.startsWith("."))
+          this.selectedFiles.add(f.path);
+      });
       this.renderFiles();
       this.renderBatchBar();
     };

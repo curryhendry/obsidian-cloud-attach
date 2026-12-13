@@ -2349,7 +2349,10 @@ class CloudAttachView extends ItemView {
     selectAllBtn.className = 'cloud-attach-batch-btn mod-secondary';
     selectAllBtn.textContent = t('view.select_all');
     selectAllBtn.onclick = () => {
-      this.files.forEach(f => this.selectedFiles.add(f.path));
+      // 全选跳过隐藏文件（以 . 开头，如 .@__thumb 临时文件），避免批量插入到笔记里
+      this.files.forEach(f => {
+        if (!f.name.startsWith('.')) this.selectedFiles.add(f.path);
+      });
       this.renderFiles();
       this.renderBatchBar();
     };
