@@ -55,6 +55,7 @@ Object.assign(I18n.translations.zh, {
   "notice.copy_link_failed": "\u274C \u83B7\u53D6\u94FE\u63A5\u5931\u8D25",
   "notice.inserted": "\u2705 \u5DF2\u63D2\u5165: {name}",
   "notice.inserted_count": "\u2705 \u5DF2\u63D2\u5165 {count} \u4E2A\u6587\u4EF6",
+  "notice.all_hidden_files": "\u26A0\uFE0F \u9009\u4E2D\u7684\u90FD\u662F\u9690\u85CF\u6587\u4EF6\uFF08\u4EE5 . \u5F00\u5934\uFF09\uFF0C\u6CA1\u6709\u53EF\u63D2\u5165\u7684\u5185\u5BB9",
   "notice.open_note_first_insert": "\u274C \u8BF7\u5148\u6253\u5F00\u4E00\u4E2A\u7B14\u8BB0",
   "notice.check_url": "\u{1F50D} \u68C0\u67E5 URL: {url}...",
   "notice.no_openlist_url": "\u26A0\uFE0F \u975E OpenList URL\uFF0C\u8DF3\u8FC7",
@@ -309,6 +310,7 @@ Object.assign(I18n.translations.en, {
   "notice.copy_link_failed": "\u274C Failed to get link",
   "notice.inserted": "\u2705 Inserted: {name}",
   "notice.inserted_count": "\u2705 Inserted {count} files",
+  "notice.all_hidden_files": "\u26A0\uFE0F All selected files are hidden (start with .), nothing to insert",
   "notice.open_note_first_insert": "\u274C Please open a note first",
   "notice.check_url": "\u{1F50D} Checking URL: {url}...",
   "notice.no_openlist_url": "\u26A0\uFE0F Not an OpenList URL, skip",
@@ -2147,10 +2149,7 @@ var CloudAttachView = class extends ItemView {
     selectAllBtn.className = "cloud-attach-batch-btn mod-secondary";
     selectAllBtn.textContent = t("view.select_all");
     selectAllBtn.onclick = () => {
-      this.files.forEach((f) => {
-        if (!f.name.startsWith("."))
-          this.selectedFiles.add(f.path);
-      });
+      this.files.forEach((f) => this.selectedFiles.add(f.path));
       this.renderFiles();
       this.renderBatchBar();
     };
@@ -2584,10 +2583,15 @@ var CloudAttachView = class extends ItemView {
       return;
     }
     const selected = this.files.filter((f) => this.selectedFiles.has(f.path));
-    const mds = await Promise.all(selected.map((file) => this.getInsertMarkdown(file)));
+    const insertable = selected.filter((f) => !f.name.startsWith("."));
+    if (insertable.length === 0) {
+      new Notice(t("notice.all_hidden_files"), 3e3);
+      return;
+    }
+    const mds = await Promise.all(insertable.map((file) => this.getInsertMarkdown(file)));
     const cursor = view.editor.getCursor();
     view.editor.replaceRange(mds.map((md) => md + "\n").join("\n") + "\n", cursor);
-    new Notice(t("notice.inserted_count", { count: selected.length }));
+    new Notice(t("notice.inserted_count", { count: insertable.length }));
     this.selectedFiles.clear();
     this.renderFiles();
     this.renderBatchBar();

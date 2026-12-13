@@ -66,6 +66,7 @@ Object.assign(I18n.translations.zh, {
   'notice.copy_link_failed': '❌ 获取链接失败',
   'notice.inserted': '✅ 已插入: {name}',
   'notice.inserted_count': '✅ 已插入 {count} 个文件',
+  'notice.all_hidden_files': '⚠️ 选中的都是隐藏文件（以 . 开头），没有可插入的内容',
   'notice.open_note_first_insert': '❌ 请先打开一个笔记',
   'notice.check_url': '🔍 检查 URL: {url}...',
   'notice.no_openlist_url': '⚠️ 非 OpenList URL，跳过',
@@ -326,6 +327,7 @@ Object.assign(I18n.translations.en, {
   'notice.copy_link_failed': '❌ Failed to get link',
   'notice.inserted': '✅ Inserted: {name}',
   'notice.inserted_count': '✅ Inserted {count} files',
+  'notice.all_hidden_files': '⚠️ All selected files are hidden (start with .), nothing to insert',
   'notice.open_note_first_insert': '❌ Please open a note first',
   'notice.check_url': '🔍 Checking URL: {url}...',
   'notice.no_openlist_url': '⚠️ Not an OpenList URL, skip',
@@ -2349,10 +2351,7 @@ class CloudAttachView extends ItemView {
     selectAllBtn.className = 'cloud-attach-batch-btn mod-secondary';
     selectAllBtn.textContent = t('view.select_all');
     selectAllBtn.onclick = () => {
-      // 全选跳过隐藏文件（以 . 开头，如 .@__thumb 临时文件），避免批量插入到笔记里
-      this.files.forEach(f => {
-        if (!f.name.startsWith('.')) this.selectedFiles.add(f.path);
-      });
+      this.files.forEach(f => this.selectedFiles.add(f.path));
       this.renderFiles();
       this.renderBatchBar();
     };
@@ -2750,10 +2749,17 @@ class CloudAttachView extends ItemView {
       return;
     }
     const selected = this.files.filter(f => this.selectedFiles.has(f.path));
-    const mds = await Promise.all(selected.map(file => this.getInsertMarkdown(file)));
+    // 批量插入跳过隐藏文件（以 . 开头，如 .@__thumb 临时文件）
+    // 注意：选择阶段不过滤，隐藏文件仍可被全选 → 批量删除清理
+    const insertable = selected.filter(f => !f.name.startsWith('.'));
+    if (insertable.length === 0) {
+      new Notice(t('notice.all_hidden_files'), 3000);
+      return;
+    }
+    const mds = await Promise.all(insertable.map(file => this.getInsertMarkdown(file)));
     const cursor = view.editor.getCursor();
     view.editor.replaceRange(mds.map(md => md + '\n').join('\n') + '\n', cursor);
-    new Notice(t('notice.inserted_count', {count: selected.length}));
+    new Notice(t('notice.inserted_count', {count: insertable.length}));
     this.selectedFiles.clear();
     this.renderFiles();
     this.renderBatchBar();
